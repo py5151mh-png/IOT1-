@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تحكم LED 2 عبر HiveMQ</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    body {
+      font-family: Tahoma, Arial, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .card {
+      background: #1e293b;
+      padding: 28px;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      text-align: center;
+    }
+    .status {
+      margin: 14px 0 22px;
+      padding: 10px;
+      border-radius: 10px;
+      background: #334155;
+      font-size: 14px;
+    }
+    .btn-group {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+    button {
+      flex: 1;
+      padding: 14px 18px;
+      font-size: 16px;
+      font-weight: bold;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .on-btn {
+      background: #22c55e;
+      color: #052e16;
+    }
+    .off-btn {
+      background: #ef4444;
+      color: #fff;
+    }
+    .info {
+      margin-top: 20px;
+      font-size: 12px;
+      color: #94a3b8;
+      text-align: right;
+      line-height: 1.7;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>التحكم في الليد رقم 2 (GPIO2)</h2>
+    <div id="connStatus" class="status">جاري الاتصال بـ HiveMQ...</div>
+
+    <div class="btn-group">
+      <button class="on-btn" onclick="sendCommand('ON')">إضاءة LED 2 (ON)</button>
+      <button class="off-btn" onclick="sendCommand('OFF')">إطفاء LED 2 (OFF)</button>
+    </div>
+
+    <div class="info">
+      <div><strong>Broker:</strong> wss://broker.hivemq.com:8884/mqtt</div>
+      <div><strong>Topic:</strong> esp32/38pin/led2/control</div>
+      <div><strong>آخر حالة مرسلة:</strong> <span id="lastCmd">-</span></div>
+    </div>
+  </div>
+
+  <script>
+    const brokerUrl = "wss://broker.hivemq.com:8884/mqtt";
+    const topic = "esp32/38pin/led2/control";
+    const clientId = "Web_LED2_" + Math.random().toString(16).substring(2, 8);
+
+    const statusEl = document.getElementById("connStatus");
+    const lastCmdEl = document.getElementById("lastCmd");
+
+    const client = mqtt.connect(brokerUrl, {
+      clientId: clientId,
+      clean: true,
+      connectTimeout: 4000
+    });
+
+    client.on("connect", () => {
+      statusEl.textContent = "متصل بـ HiveMQ بنجاح";
+      statusEl.style.background = "#14532d";
+      client.subscribe(topic);
+    });
+
+    client.on("message", (receivedTopic, payload) => {
+      if (receivedTopic === topic) {
+        lastCmdEl.textContent = payload.toString();
+      }
+    });
+
+    client.on("error", (err) => {
+      statusEl.textContent = "خطأ في الاتصال: " + err.message;
+      statusEl.style.background = "#7f1d1d";
+    });
+
+    client.on("reconnect", () => {
+      statusEl.textContent = "إعادة الاتصال بـ HiveMQ...";
+      statusEl.style.background = "#334155";
+    });
+
+    function sendCommand(cmd) {
+      if (client.connected) {
+        client.publish(topic, cmd, { qos: 0, retain: true });
+        lastCmdEl.textContent = cmd;
+      } else {
+        alert("غير متصل بـ HiveMQ حالياً");
+      }
+    }
+  </script>
+</body>
+</html>
